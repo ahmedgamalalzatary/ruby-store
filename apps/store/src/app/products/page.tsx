@@ -7,25 +7,17 @@ import {
   listCategories,
   listProducts,
   type CategoryNode,
-  type ProductSort,
 } from "@ruby/db";
 import { ProductCard } from "@/components/ProductCard";
 
-type Search = Promise<{ category?: string; q?: string; sort?: string }>;
-
-const SORTS: { key: ProductSort; label: string }[] = [
-  { key: "new", label: "الأحدث" },
-  { key: "price-asc", label: "الأرخص" },
-  { key: "price-desc", label: "الأغلى" },
-];
+type Search = Promise<{ category?: string; q?: string }>;
 
 function read(params: Awaited<Search>) {
   const categories = listCategories();
   const categoryId = Number(params.category);
   const category = categories.find((c) => c.id === categoryId) ?? null;
-  const sort = SORTS.some((s) => s.key === params.sort) ? (params.sort as ProductSort) : "new";
   const q = (params.q ?? "").trim().slice(0, 80);
-  return { categories, category, sort, q };
+  return { categories, category, q };
 }
 
 export async function generateMetadata({ searchParams }: { searchParams: Search }): Promise<Metadata> {
@@ -34,8 +26,8 @@ export async function generateMetadata({ searchParams }: { searchParams: Search 
 }
 
 export default async function ProductsPage({ searchParams }: { searchParams: Search }) {
-  const { categories, category, sort, q } = read(await searchParams);
-  const products = listProducts({ activeOnly: true, categoryId: category?.id, search: q, sort });
+  const { categories, category, q } = read(await searchParams);
+  const products = listProducts({ activeOnly: true, categoryId: category?.id, search: q });
   const all = listProducts({ activeOnly: true });
   const countIn = (id: number) => {
     const ids = new Set(descendantIds(categories, id));
@@ -50,13 +42,11 @@ export default async function ProductsPage({ searchParams }: { searchParams: Sea
     category ? (children.length ? children : categories.filter((c) => c.parent_id === category.parent_id)) : mains
   ).filter((c) => countIn(c.id) > 0 || c.id === category?.id);
 
-  const href = (next: { category?: number | null; sort?: ProductSort }) => {
+  const href = (next: { category?: number | null }) => {
     const p = new URLSearchParams();
     const cat = next.category === undefined ? category?.id : next.category;
     if (cat) p.set("category", String(cat));
     if (q) p.set("q", q);
-    const s = next.sort ?? sort;
-    if (s !== "new") p.set("sort", s);
     const str = p.toString();
     return `/products${str ? `?${str}` : ""}`;
   };
@@ -117,15 +107,6 @@ export default async function ProductsPage({ searchParams }: { searchParams: Sea
         </aside>
 
         <div>
-          <div className="toolbar">
-            <nav className="sort" aria-label="الترتيب">
-              {SORTS.map((s) => (
-                <Link key={s.key} href={href({ sort: s.key })} aria-current={s.key === sort ? "true" : undefined}>
-                  {s.label}
-                </Link>
-              ))}
-            </nav>
-          </div>
           {products.length === 0 ? (
             <div className="empty">
               <b>مالقيناش منتجات بالشكل ده</b>

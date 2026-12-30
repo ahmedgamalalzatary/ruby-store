@@ -63,7 +63,7 @@ export default function Home() {
       <section className="section" aria-labelledby="latest">
         <div className="wrap">
           <HomeProducts
-            products={products.map((p) => ({ id: p.id, price: p.price, category_id: p.category_id }))}
+            products={products.map((p) => ({ id: p.id, category_id: p.category_id }))}
             categories={mains}
             cards={cards}
           />

@@ -48,9 +48,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                     <li>
                       <Link href="/products">كل المنتجات</Link>
                     </li>
-                    <li>
-                      <Link href="/products?sort=price-asc">الأرخص الأول</Link>
-                    </li>
                   </ul>
                 </div>
                 {mains.length > 0 && (

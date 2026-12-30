@@ -23,15 +23,10 @@ export function Hero({ dealHref }: { dealHref: string | null }) {
               تسوق الآن
               <ArrowIcon size={20} />
             </Link>
-            {dealHref ? (
+            {dealHref && (
               <Link href={dealHref} className="btn btn-light btn-lg">
                 <TagIcon size={18} />
                 تصفح العروض
-              </Link>
-            ) : (
-              <Link href="/products?sort=price-asc" className="btn btn-light btn-lg">
-                <TagIcon size={18} />
-                الأرخص الأول
               </Link>
             )}
           </div>

@@ -12,33 +12,22 @@ export interface HomeCategory {
   ids: number[];
 }
 
-type Sort = "new" | "price-asc" | "price-desc";
-
-const SORTS: { key: Sort; label: string }[] = [
-  { key: "new", label: "الأحدث" },
-  { key: "price-asc", label: "السعر: من الأقل للأعلى" },
-  { key: "price-desc", label: "السعر: من الأعلى للأقل" },
-];
-
 const SHOWN = 8;
 
-/** The newest products, filtered by main category and sorted in place. Cards come from the server. */
+/** The newest products, filtered by main category. Cards come from the server. */
 export function HomeProducts({
   products,
   categories,
   cards,
 }: {
-  products: Pick<Product, "id" | "price" | "category_id">[];
+  products: Pick<Product, "id" | "category_id">[];
   categories: HomeCategory[];
   cards: Record<number, ReactNode>;
 }) {
   const [cat, setCat] = useState<number | null>(null);
-  const [sort, setSort] = useState<Sort>("new");
 
   const chosen = categories.find((c) => c.id === cat);
   const list = products.filter((p) => !chosen || chosen.ids.includes(p.category_id));
-  if (sort === "price-asc") list.sort((a, b) => a.price - b.price);
-  if (sort === "price-desc") list.sort((a, b) => b.price - a.price);
   const shown = list.slice(0, SHOWN);
   const moreHref = chosen ? `/products?category=${chosen.id}` : "/products";
 
@@ -51,16 +40,6 @@ export function HomeProducts({
             أحدث <span>المنتجات</span>
           </h2>
         </div>
-        <label className="sort-select">
-          <span>الترتيب:</span>
-          <select value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
-            {SORTS.map((s) => (
-              <option key={s.key} value={s.key}>
-                {s.label}
-              </option>
-            ))}
-          </select>
-        </label>
       </div>
 
       {categories.length > 0 && (
