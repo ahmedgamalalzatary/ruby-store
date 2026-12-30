@@ -1,0 +1,21 @@
+{
+  "name": "ruby-store",
+  "private": true,
+  "packageManager": "pnpm@12.4.1",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "start": "turbo run start",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "check": "turbo run typecheck test",
+    "seed": "pnpm --filter @ruby/db seed"
+  },
+  "devDependencies": {
+    "turbo": "2.11.18",
+    "typescript": "~5.9.3"
+  }
+}
