@@ -1,6 +1,6 @@
 {
   "$schema": "https://turborepo.com/schema.json",
-  "globalEnv": ["DATA_DIR", "ADMIN_EMAIL", "ADMIN_PASSWORD", "STORE_URL"],
+  "globalEnv": ["DATA_DIR", "ADMIN_USERNAME", "ADMIN_PASSWORD", "STORE_URL"],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],

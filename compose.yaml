@@ -1,0 +1,34 @@
+# docker compose --env-file .env.production up -d --build
+# The store and the ERP share one volume for the SQLite database and uploaded photos.
+name: ruby-store
+
+x-app: &app
+  restart: unless-stopped
+  env_file: .env.production
+  environment:
+    DATA_DIR: /data
+  volumes:
+    - data:/data
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+services:
+  store:
+    <<: *app
+    build: { context: ., args: { APP: store } }
+    image: ruby-store-store
+    container_name: ruby-store-web
+    ports:
+      - "127.0.0.1:${STORE_PORT:-3110}:3000"
+
+  erp:
+    <<: *app
+    build: { context: ., args: { APP: erp } }
+    image: ruby-store-erp
+    container_name: ruby-store-erp
+    ports:
+      - "127.0.0.1:${ERP_PORT:-3111}:3000"
+
+volumes:
+  data:
