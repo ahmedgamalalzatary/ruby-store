@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import type { Product } from "@ruby/db";
-import { ArrowIcon } from "./icons";
+import { ArrowIcon, PhoneIcon } from "./icons";
 
 export interface HomeCategory {
   id: number;
@@ -63,7 +63,7 @@ export function HomeProducts({
         </label>
       </div>
 
-      {categories.length > 1 && (
+      {categories.length > 0 && (
         <div className="cat-chips" role="group" aria-label="الأقسام">
           <button aria-pressed={cat === null} onClick={() => setCat(null)}>
             الكل
@@ -76,7 +76,19 @@ export function HomeProducts({
         </div>
       )}
 
-      <div className="grid">{shown.map((p) => cards[p.id])}</div>
+      {shown.length > 0 ? (
+        <div className="grid">{shown.map((p) => cards[p.id])}</div>
+      ) : (
+        <div className="soon">
+          <span className="feature-icon">
+            <PhoneIcon size={26} />
+          </span>
+          <h3 className="section-title">
+            {chosen ? chosen.name : "المنتجات"} <span>جاية قريب</span>
+          </h3>
+          <p>بنجهّز التشكيلة دلوقتي. ارجع لنا كمان شوية.</p>
+        </div>
+      )}
 
       {list.length > SHOWN && (
         <div className="shelf-more">

@@ -6,17 +6,16 @@ import { QuickAdd } from "@/components/AddToBag";
 import { Hero } from "@/components/Hero";
 import { HomeProducts } from "@/components/HomeProducts";
 import { ProductCard } from "@/components/ProductCard";
-import { BoltIcon, CashIcon, PhoneIcon, TagIcon, TruckIcon } from "@/components/icons";
+import { BoltIcon, CashIcon, TagIcon, TruckIcon } from "@/components/icons";
 
 export default function Home() {
   const categories = listCategories();
   const products = listProducts({ activeOnly: true });
 
-  // Empty categories stay out of the storefront until they have something to sell.
+  // Every main category gets a chip, even before it has products (it then says "coming soon").
   const mains = categories
     .filter((c) => c.parent_id === null)
-    .map((c) => ({ id: c.id, name: c.name, ids: descendantIds(categories, c.id) }))
-    .filter((c) => products.some((p) => c.ids.includes(p.category_id)));
+    .map((c) => ({ id: c.id, name: c.name, ids: descendantIds(categories, c.id) }));
 
   // The offer: the in-stock product with the biggest real discount.
   const deal = products
@@ -63,23 +62,11 @@ export default function Home() {
 
       <section className="section" aria-labelledby="latest">
         <div className="wrap">
-          {products.length > 0 ? (
-            <HomeProducts
-              products={products.map((p) => ({ id: p.id, price: p.price, category_id: p.category_id }))}
-              categories={mains}
-              cards={cards}
-            />
-          ) : (
-            <div className="soon">
-              <span className="feature-icon">
-                <PhoneIcon size={26} />
-              </span>
-              <h2 className="section-title" id="latest">
-                المنتجات <span>جاية قريب</span>
-              </h2>
-              <p>بنجهّز التشكيلة دلوقتي. ارجع لنا كمان شوية.</p>
-            </div>
-          )}
+          <HomeProducts
+            products={products.map((p) => ({ id: p.id, price: p.price, category_id: p.category_id }))}
+            categories={mains}
+            cards={cards}
+          />
         </div>
       </section>
 

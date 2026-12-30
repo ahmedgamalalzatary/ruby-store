@@ -83,7 +83,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Sea
               </thead>
               <tbody>
                 {products.map((p) => (
-                  <tr key={p.id}>
+                  <tr key={p.id} className="row-link">
                     <td style={{ width: 72 }}>
                       {p.images[0] ? (
                         <img
@@ -97,7 +97,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Sea
                       )}
                     </td>
                     <td>
-                      <Link href={`/products/${p.id}`} style={{ fontWeight: 600 }}>
+                      <Link href={`/products/${p.id}`} className="row-main" style={{ fontWeight: 600 }}>
                         {p.name}
                       </Link>
                       <span className="sub">{p.category_name}</span>
@@ -110,7 +110,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Sea
                         </span>
                       )}
                     </td>
-                    <td className={`num ${p.stock === 0 ? "zero" : p.stock <= 5 ? "low" : ""}`}>{p.stock}</td>
+                    <td className={`tnum ${p.stock === 0 ? "zero" : p.stock <= 5 ? "low" : ""}`}>{p.stock}</td>
                     <td>
                       <div className="actions" style={{ gap: 6 }}>
                         {p.is_active ? (

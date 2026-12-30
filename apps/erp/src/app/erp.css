@@ -394,7 +394,20 @@ tbody tr:last-child td {
 }
 
 tbody tr.row-link {
+  position: relative;
   cursor: pointer;
+}
+
+/* The row's main link stretches over the whole row, so a click anywhere opens it. */
+tbody tr.row-link .row-main::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+/* Digits that stay in the table's right-to-left flow. */
+.tnum {
+  font-variant-numeric: tabular-nums;
 }
 
 tbody tr.row-link:hover td {
