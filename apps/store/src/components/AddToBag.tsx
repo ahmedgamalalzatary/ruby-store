@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useBag } from "./BagProvider";
-import { PlusIcon } from "./icons";
+import { CartIcon } from "./icons";
 
 export interface BagProductInfo {
   id: number;
@@ -13,12 +13,20 @@ export interface BagProductInfo {
   stock: number;
 }
 
-/** The round "+" on a product card. */
-export function QuickAdd({ product }: { product: BagProductInfo }) {
+/** The "add to cart" button on a product card. */
+export function QuickAdd({ product, big = false }: { product: BagProductInfo; big?: boolean }) {
   const bag = useBag();
+  const inBag = bag.lines.find((l) => l.id === product.id)?.qty ?? 0;
+  const full = inBag >= Math.min(20, product.stock);
   return (
-    <button className="card-add" onClick={() => bag.add(product)} aria-label={`أضف ${product.name} للشنطة`}>
-      <PlusIcon />
+    <button
+      className={big ? "btn btn-primary btn-lg" : "card-add"}
+      onClick={() => bag.add(product)}
+      disabled={product.stock === 0 || full}
+      aria-label={product.stock === 0 || full ? undefined : `أضف ${product.name} للسلة`}
+    >
+      <CartIcon size={16} />
+      {product.stock === 0 ? "خلص" : full ? "في السلة" : "أضف للسلة"}
     </button>
   );
 }
@@ -59,7 +67,7 @@ export function BuyBox({ product }: { product: BagProductInfo }) {
           setQty(1);
         }}
       >
-        {room === 0 ? "كل الكمية المتاحة في شنطتك" : "أضف للشنطة"}
+        {room === 0 ? "كل الكمية المتاحة في سلتك" : "أضف للسلة"}
       </button>
     </div>
   );

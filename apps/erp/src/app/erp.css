@@ -119,6 +119,17 @@ img {
   gap: 2px;
 }
 
+.brand b {
+  font-weight: 800;
+  text-align: start;
+}
+
+.brand em,
+.login-art em {
+  font-style: normal;
+  color: #ff3b55;
+}
+
 .brand small {
   display: block;
   font-weight: 400;
@@ -845,10 +856,25 @@ textarea.input {
   background: radial-gradient(circle, rgb(200 16 46 / 0.55), transparent 65%);
 }
 
+.login-art {
+  align-content: center;
+  gap: 20px;
+}
+
 .login-art svg {
   position: relative;
-  width: min(260px, 50%);
+  width: min(240px, 46%);
   height: auto;
+  justify-self: center;
+}
+
+.login-art p {
+  position: relative;
+  margin: 0;
+  font-size: clamp(1.8rem, 3.4vw, 2.6rem);
+  font-weight: 800;
+  color: #f2f3f5;
+  text-align: center;
 }
 
 .login-box {

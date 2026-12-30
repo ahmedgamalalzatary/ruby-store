@@ -81,7 +81,7 @@ export function BagDrawer() {
     });
   }
 
-  const title = step === "details" ? "بيانات التوصيل" : step === "done" ? "تم الطلب" : "الشنطة";
+  const title = step === "details" ? "بيانات التوصيل" : step === "done" ? "تم الطلب" : "السلة";
 
   return (
     <>
@@ -115,7 +115,7 @@ export function BagDrawer() {
           <div className="drawer-body">
             <div className="bag-empty">
               <BagIcon size={48} />
-              <b>الشنطة فاضية</b>
+              <b>السلة فاضية</b>
               <p>اختار جراب يعجبك وهتلاقيه هنا.</p>
               <Link href="/products" className="btn btn-primary" onClick={bag.close}>
                 تسوّق المنتجات
@@ -229,7 +229,7 @@ export function BagDrawer() {
                   </p>
                 )}
                 <button type="button" className="back-link" onClick={() => setStep("bag")}>
-                  رجوع للشنطة
+                  رجوع للسلة
                 </button>
               </div>
             </div>

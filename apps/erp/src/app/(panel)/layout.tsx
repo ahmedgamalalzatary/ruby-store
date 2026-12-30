@@ -1,6 +1,7 @@
 import { orderCounts } from "@ruby/db";
 import { requireAdmin } from "@/lib/session";
 import { logout } from "../login/actions";
+import { BrandMark } from "@/components/BrandMark";
 import { SideNav } from "./SideNav";
 
 export default async function PanelLayout({ children }: { children: React.ReactNode }) {
@@ -11,12 +12,11 @@ export default async function PanelLayout({ children }: { children: React.ReactN
     <div className="shell">
       <aside className="side">
         <div className="brand">
-          <svg width="30" height="30" viewBox="0 0 40 40" aria-hidden="true">
-            <rect x="8" y="2" width="25" height="36" rx="8" fill="#c8102e" />
-            <path d="M12.5 11.2 15.4 7.6h6.2l2.9 3.6-6 7.2-6-7.2Z" fill="#fff" />
-          </svg>
+          <BrandMark size={34} />
           <span>
-            روبي ستور
+            <b dir="ltr" lang="en">
+              Ruby <em>Store</em>
+            </b>
             <small>الإدارة</small>
           </span>
         </div>

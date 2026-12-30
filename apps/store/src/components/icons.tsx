@@ -70,6 +70,40 @@ export const CheckIcon = (p: P) => (
   </svg>
 );
 
+export const CartIcon = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M3 4h2.2l2.1 10.2a1.6 1.6 0 0 0 1.6 1.3h8.3a1.6 1.6 0 0 0 1.6-1.2L20.5 8H6.1" />
+    <circle cx="9.5" cy="19.5" r="1.3" />
+    <circle cx="17" cy="19.5" r="1.3" />
+  </svg>
+);
+
+export const MenuIcon = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M4 7h16M4 12h16M4 17h16" />
+  </svg>
+);
+
+/** Points to the reading direction's end (left in Arabic). */
+export const ArrowIcon = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M19 12H5M11 6l-6 6 6 6" />
+  </svg>
+);
+
+export const TagIcon = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M3.5 12.6V4.5a1 1 0 0 1 1-1h8.1l8 8a1.4 1.4 0 0 1 0 2l-7.1 7.1a1.4 1.4 0 0 1-2 0l-8-8Z" />
+    <circle cx="8" cy="8" r="1.4" />
+  </svg>
+);
+
+export const ShieldIcon = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M12 3 5 6v5.5c0 4.4 3 8 7 9.5 4-1.5 7-5.1 7-9.5V6l-7-3Z" />
+  </svg>
+);
+
 export const PhoneIcon = (p: P) => (
   <svg {...base(p)}>
     <rect x="6.5" y="2.5" width="11" height="19" rx="3" />

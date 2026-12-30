@@ -1,75 +1,61 @@
-"use client";
-
-import { useState, type CSSProperties } from "react";
 import Link from "next/link";
-import { PhoneScene } from "./PhoneScene";
-import { BoltIcon, CashIcon, TruckIcon } from "./icons";
+import { money, SHIPPING_FEE } from "@ruby/db/format";
+import { ArrowIcon, BoltIcon, CashIcon, TagIcon, TruckIcon } from "./icons";
 
-const SWATCHES = [
-  { name: "أسود", color: "#24272b", tint: "#d8dbde" },
-  { name: "رصاصي", color: "#5b6067", tint: "#d0d3da" },
-  { name: "كحلي", color: "#24365a", tint: "#c9d2db" },
-  { name: "زيتي", color: "#4f5a3a", tint: "#cfd4c2" },
-  { name: "رملي", color: "#b49a74", tint: "#e0d8c8" },
-  { name: "أحمر", color: "#9e1b2a", tint: "#e3cfd1" },
-];
-
-export function Hero({ shopHref }: { shopHref: string }) {
-  const [pick, setPick] = useState(0);
-  const swatch = SWATCHES[pick];
-
+export function Hero({ dealHref }: { dealHref: string | null }) {
   return (
     <section className="hero">
       <div className="wrap hero-grid">
-        <div>
-          <h1 className="hero-title">جراب يشبهك، لموبايل تحبه.</h1>
+        <div className="hero-copy">
+          <span className="pill">
+            <BoltIcon size={16} />
+            جرابات وإكسسوارات لكل موبايل
+          </span>
+          <h1 className="hero-title">
+            ارتق بتجربة هاتفك مع <span>أداء لا يتوقف</span>
+          </h1>
           <p className="hero-lead">
-            جرابات واسكرينات وشواحن وسماعات لكل موبايل. اطلب في دقيقة، وادفع لما الطلب يوصل بابك.
+            جرابات ضد الصدمات، سكرينات، شواحن وكابلات وسماعات. اطلب في دقيقة من غير حساب، وادفع لما الطلب يوصل
+            بابك.
           </p>
           <div className="hero-actions">
-            <Link href={shopHref} className="btn btn-primary">
-              تسوّق الجرابات
+            <Link href="/products" className="btn btn-primary btn-lg">
+              تسوق الآن
+              <ArrowIcon size={20} />
             </Link>
-            <Link href="/products" className="btn btn-ghost">
-              كل المنتجات
-            </Link>
+            {dealHref ? (
+              <Link href={dealHref} className="btn btn-light btn-lg">
+                <TagIcon size={18} />
+                تصفح العروض
+              </Link>
+            ) : (
+              <Link href="/products?sort=price-asc" className="btn btn-light btn-lg">
+                <TagIcon size={18} />
+                الأرخص الأول
+              </Link>
+            )}
           </div>
-          <ul className="hero-facts">
-            <li>
-              <CashIcon size={20} /> الدفع عند الاستلام
-            </li>
-            <li>
-              <TruckIcon size={20} /> شحن 50 ج.م لأي محافظة
-            </li>
-            <li>
-              <BoltIcon size={20} /> من غير ما تعمل حساب
-            </li>
-          </ul>
         </div>
 
-        <div className="stage" style={{ "--case-tint": swatch.tint } as CSSProperties}>
-          <div className="stage-blob" aria-hidden="true" />
-          <div className="stage-shadow" aria-hidden="true" />
-          <PhoneScene color={swatch.color} label={`موبايل في جراب سيليكون لونه ${swatch.name}`} />
-          <span className="stage-hint" aria-hidden="true">
-            اسحب ولِفّ الموبايل
-          </span>
-          <div className="swatches">
-            <span className="swatches-label" id="swatch-label">
-              جرّب لون: {swatch.name}
+        <div className="hero-media">
+          <img src="/hero.jpg" alt="سماعات لاسلكية وعلبة شحنها على خلفية حمراء" width={1400} height={933} />
+          <div className="float-chip float-top">
+            <span className="float-icon">
+              <CashIcon size={20} />
             </span>
-            <div className="swatch-row" role="group" aria-labelledby="swatch-label">
-              {SWATCHES.map((s, i) => (
-                <button
-                  key={s.color}
-                  className="swatch"
-                  style={{ "--sw": s.color } as CSSProperties}
-                  aria-label={s.name}
-                  aria-pressed={i === pick}
-                  onClick={() => setPick(i)}
-                />
-              ))}
-            </div>
+            <span>
+              <small>الدفع</small>
+              <b>عند الاستلام</b>
+            </span>
+          </div>
+          <div className="float-chip float-bottom">
+            <span className="float-icon">
+              <TruckIcon size={20} />
+            </span>
+            <span>
+              <small>شحن لأي محافظة</small>
+              <b>{money(SHIPPING_FEE)} بس</b>
+            </span>
           </div>
         </div>
       </div>

@@ -11,26 +11,28 @@ export function ProductCard({ product: p }: { product: Product }) {
     <article className="card">
       <div className="card-tile" style={{ "--tile": p.color ?? undefined } as CSSProperties}>
         {image && <img src={image} alt="" loading="lazy" />}
-        {off && <span className="card-badge num">-{off}%</span>}
-        {p.stock === 0 ? (
+        {off && <span className="card-badge">خصم {off}%</span>}
+        {p.category_name && <span className="card-cat">{p.category_name}</span>}
+        {p.stock === 0 && (
           <div className="card-soldout">
-            <span>خلص</span>
+            <span>خلص من المخزون</span>
           </div>
-        ) : (
-          <QuickAdd
-            product={{ id: p.id, name: p.name, price: p.price, image, color: p.color, stock: p.stock }}
-          />
         )}
       </div>
-      <div>
-        <p className="card-cat">{p.category_name}</p>
+      <div className="card-body">
         <h3 className="card-name">
           <Link href={`/products/${p.id}`}>{p.name}</Link>
         </h3>
-        <p className="price">
-          <span>{money(p.price)}</span>
-          {off && <s>{money(p.compare_price!)}</s>}
-        </p>
+        {p.description && <p className="card-desc">{p.description}</p>}
+        <div className="card-foot">
+          <p className="price">
+            <span>{money(p.price)}</span>
+            {off && <s>{money(p.compare_price!)}</s>}
+          </p>
+          <QuickAdd
+            product={{ id: p.id, name: p.name, price: p.price, image, color: p.color, stock: p.stock }}
+          />
+        </div>
       </div>
     </article>
   );
