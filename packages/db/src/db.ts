@@ -30,6 +30,21 @@ CREATE TABLE IF NOT EXISTS products (
 );
 CREATE INDEX IF NOT EXISTS products_category ON products(category_id);
 
+-- A product's colors, each with its own price, stock and photos. When a product has colors, its own
+-- price, compare_price, stock and images are a summary kept in step by the db package.
+CREATE TABLE IF NOT EXISTS product_variants (
+  id             INTEGER PRIMARY KEY,
+  product_id     INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+  name           TEXT    NOT NULL,
+  hex            TEXT    NOT NULL,
+  price          INTEGER NOT NULL CHECK (price > 0),
+  compare_price  INTEGER CHECK (compare_price IS NULL OR compare_price > price),
+  stock          INTEGER NOT NULL DEFAULT 0 CHECK (stock >= 0),
+  images         TEXT    NOT NULL DEFAULT '[]',
+  sort_order     INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS product_variants_product ON product_variants(product_id);
+
 CREATE TABLE IF NOT EXISTS orders (
   id             INTEGER PRIMARY KEY,
   customer_name  TEXT    NOT NULL,
@@ -85,6 +100,21 @@ function databasePath(): string {
   return process.env.DATABASE_PATH || path.join(dataDir(), "ruby.db");
 }
 
+/** Brings a database made by an older version up to date. Each step checks first, so it is safe to repeat. */
+function migrate(db: DatabaseSync) {
+  const itemColumns = db.prepare("PRAGMA table_info(order_items)").all().map((c) => String(c.name));
+  if (!itemColumns.includes("variant_id")) {
+    try {
+      db.exec(
+        "ALTER TABLE order_items ADD COLUMN variant_id INTEGER REFERENCES product_variants(id) ON DELETE SET NULL",
+      );
+    } catch (err) {
+      // The store and the ERP start together; whichever is second finds the column already added.
+      if (!String(err).includes("duplicate column")) throw err;
+    }
+  }
+}
+
 export function getDb(): DatabaseSync {
   const h = holder.__rubyDb!;
   if (!h.db) {
@@ -93,6 +123,7 @@ export function getDb(): DatabaseSync {
     const db = new DatabaseSync(file);
     db.exec("PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;");
     db.exec(SCHEMA);
+    migrate(db);
     h.db = db;
   }
   return h.db;

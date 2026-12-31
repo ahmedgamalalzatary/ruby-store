@@ -1,29 +1,26 @@
 "use client";
 
 import { useState } from "react";
-import { useBag } from "./BagProvider";
+import { lineKey, useBag, type BagLine } from "./BagProvider";
 import { CartIcon } from "./icons";
 
-export interface BagProductInfo {
-  id: number;
-  name: string;
-  price: number;
-  image: string | null;
-  color: string | null;
-  stock: number;
-}
+/** A product (in one color, when it has colors) as the bag needs it. */
+export type BagProductInfo = Omit<BagLine, "qty">;
+
+const inBagOf = (lines: BagLine[], product: BagProductInfo) =>
+  lines.find((l) => lineKey(l) === lineKey(product))?.qty ?? 0;
 
 /** The "add to cart" button on a product card. */
 export function QuickAdd({ product, big = false }: { product: BagProductInfo; big?: boolean }) {
   const bag = useBag();
-  const inBag = bag.lines.find((l) => l.id === product.id)?.qty ?? 0;
-  const full = inBag >= Math.min(20, product.stock);
+  const full = inBagOf(bag.lines, product) >= Math.min(20, product.stock);
+  const label = product.colorName ? `${product.name} ${product.colorName}` : product.name;
   return (
     <button
       className={big ? "btn btn-primary btn-lg" : "card-add"}
       onClick={() => bag.add(product)}
       disabled={product.stock === 0 || full}
-      aria-label={product.stock === 0 || full ? undefined : `أضف ${product.name} للسلة`}
+      aria-label={product.stock === 0 || full ? undefined : `أضف ${label} للسلة`}
     >
       <CartIcon size={16} />
       {product.stock === 0 ? "خلص" : full ? "في السلة" : "أضف للسلة"}
@@ -35,13 +32,12 @@ export function QuickAdd({ product, big = false }: { product: BagProductInfo; bi
 export function BuyBox({ product }: { product: BagProductInfo }) {
   const bag = useBag();
   const [qty, setQty] = useState(1);
-  const inBag = bag.lines.find((l) => l.id === product.id)?.qty ?? 0;
-  const room = Math.max(0, Math.min(20, product.stock) - inBag);
+  const room = Math.max(0, Math.min(20, product.stock) - inBagOf(bag.lines, product));
 
   if (product.stock === 0) {
     return (
       <button className="btn btn-primary btn-block" disabled>
-        خلص من المخزون
+        {product.colorName ? `اللون ${product.colorName} خلص من المخزون` : "خلص من المخزون"}
       </button>
     );
   }

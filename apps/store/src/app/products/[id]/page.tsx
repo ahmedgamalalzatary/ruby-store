@@ -1,12 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import type { CSSProperties } from "react";
 import { categoryPath, getProduct, listCategories, listProducts } from "@ruby/db";
-import { discountPercent, money, SHIPPING_FEE } from "@ruby/db/format";
-import { BuyBox } from "@/components/AddToBag";
-import { Gallery } from "@/components/Gallery";
+import { money, SHIPPING_FEE } from "@ruby/db/format";
 import { ProductCard } from "@/components/ProductCard";
+import { ProductDetail } from "@/components/ProductDetail";
 import { CashIcon, TruckIcon } from "@/components/icons";
 
 type Params = Promise<{ id: string }>;
@@ -26,7 +24,6 @@ export default async function ProductPage({ params }: { params: Params }) {
   if (!p) notFound();
 
   const path = categoryPath(listCategories(), p.category_id);
-  const off = discountPercent(p.price, p.compare_price);
   let related = listProducts({ activeOnly: true, categoryId: p.category_id, excludeId: p.id, limit: 4 });
   if (related.length < 4 && path.length > 1) {
     const more = listProducts({ activeOnly: true, categoryId: path[0].id, excludeId: p.id, limit: 8 });
@@ -48,49 +45,27 @@ export default async function ProductPage({ params }: { params: Params }) {
         </ol>
       </div>
 
-      <div className="pdp">
-        <div style={{ "--tile": p.color ?? undefined } as CSSProperties}>
-          <Gallery images={p.images} name={p.name} />
-        </div>
-
-        <div className="info">
-          <div>
-            <h1>{p.name}</h1>
-          </div>
-          <div className="price">
-            <span>{money(p.price)}</span>
-            {off && (
-              <>
-                <s>{money(p.compare_price!)}</s>
-                <span className="save">وفّر {off}%</span>
-              </>
-            )}
-          </div>
-          <p className={`stock ${p.stock === 0 ? "out" : p.stock <= 5 ? "low" : "ok"}`}>
-            {p.stock === 0
-              ? "خلص من المخزون"
-              : p.stock === 1
-                ? "باقي قطعة واحدة بس"
-                : p.stock === 2
-                  ? "باقي قطعتين بس"
-                  : p.stock <= 5
-                    ? `باقي ${p.stock} قطع بس`
-                    : "متوفر"}
-          </p>
-          <BuyBox
-            product={{ id: p.id, name: p.name, price: p.price, image: p.images[0] ?? null, color: p.color, stock: p.stock }}
-          />
-          <ul className="perks">
-            <li>
-              <CashIcon size={20} /> الدفع كاش عند الاستلام
-            </li>
-            <li>
-              <TruckIcon size={20} /> شحن {money(SHIPPING_FEE)} لأي محافظة
-            </li>
-          </ul>
-          {p.description && <p className="desc">{p.description}</p>}
-        </div>
-      </div>
+      <ProductDetail
+        product={{
+          id: p.id,
+          name: p.name,
+          price: p.price,
+          compare_price: p.compare_price,
+          stock: p.stock,
+          images: p.images,
+          variants: p.variants,
+        }}
+      >
+        <ul className="perks">
+          <li>
+            <CashIcon size={20} /> الدفع كاش عند الاستلام
+          </li>
+          <li>
+            <TruckIcon size={20} /> شحن {money(SHIPPING_FEE)} لأي محافظة
+          </li>
+        </ul>
+        {p.description && <p className="desc">{p.description}</p>}
+      </ProductDetail>
 
       {related.length > 0 && (
         <section className="section" aria-labelledby="related">

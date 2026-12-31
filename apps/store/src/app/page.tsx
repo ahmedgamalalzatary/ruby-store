@@ -1,5 +1,4 @@
 import Link from "next/link";
-import type { CSSProperties } from "react";
 import { descendantIds, listCategories, listProducts } from "@ruby/db";
 import { discountPercent, money, SHIPPING_FEE } from "@ruby/db/format";
 import { QuickAdd } from "@/components/AddToBag";
@@ -17,8 +16,21 @@ export default function Home() {
     .filter((c) => c.parent_id === null)
     .map((c) => ({ id: c.id, name: c.name, ids: descendantIds(categories, c.id) }));
 
-  // The offer: the in-stock product with the biggest real discount.
+  // The offer: the in-stock product (or color of a product) with the biggest real discount.
   const deal = products
+    .flatMap((p) =>
+      p.variants.length === 0
+        ? [{ ...p, variantId: null as number | null, colorName: null as string | null }]
+        : p.variants.map((v) => ({
+            ...p,
+            price: v.price,
+            compare_price: v.compare_price,
+            stock: v.stock,
+            images: v.images,
+            variantId: v.id as number | null,
+            colorName: v.name as string | null,
+          })),
+    )
     .filter((p) => p.stock > 0 && discountPercent(p.price, p.compare_price))
     .sort((a, b) => b.compare_price! - b.price - (a.compare_price! - a.price))[0];
 
@@ -79,7 +91,10 @@ export default function Home() {
                   <TagIcon size={16} />
                   أكبر خصم دلوقتي
                 </span>
-                <h2 id="offer-title">{deal.name}</h2>
+                <h2 id="offer-title">
+                  {deal.name}
+                  {deal.colorName && <small className="offer-color"> - {deal.colorName}</small>}
+                </h2>
                 {deal.description && <p>{deal.description}</p>}
                 <p className="offer-price">
                   <span>{money(deal.price)}</span>
@@ -90,10 +105,11 @@ export default function Home() {
                     big
                     product={{
                       id: deal.id,
+                      variantId: deal.variantId,
+                      colorName: deal.colorName,
                       name: deal.name,
                       price: deal.price,
                       image: deal.images[0] ?? null,
-                      color: deal.color,
                       stock: deal.stock,
                     }}
                   />
@@ -102,7 +118,7 @@ export default function Home() {
                   </Link>
                 </div>
               </div>
-              <div className="offer-media" style={{ "--tile": deal.color ?? undefined } as CSSProperties}>
+              <div className="offer-media">
                 {deal.images[0] && <img src={deal.images[0]} alt="" />}
                 {deal.category_name && <span className="offer-chip">{deal.category_name}</span>}
                 <span className="offer-chip offer-save">وفّر {money(deal.compare_price! - deal.price)}</span>

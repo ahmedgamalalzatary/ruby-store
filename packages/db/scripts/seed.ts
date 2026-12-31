@@ -294,7 +294,7 @@ for (const p of products) {
       stock: p.stock,
       categoryId: p.category,
       images: p.art.map(art),
-      color: p.color,
+      variants: [],
       isActive: true,
     }),
   );

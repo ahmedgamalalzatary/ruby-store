@@ -9,7 +9,7 @@ import {
   listCategories,
   updateCategory,
 } from "../src/categories.ts";
-import { createProduct, getProduct, listProducts, type ProductInput } from "../src/products.ts";
+import { createProduct, getProduct, listProducts, updateProduct, type ProductInput, type VariantInput } from "../src/products.ts";
 import { getOrder, normalizePhone, placeOrder, setOrderStatus } from "../src/orders.ts";
 import { adminForSession, signIn, signOut } from "../src/auth.ts";
 
@@ -32,7 +32,7 @@ const product = (categoryId: number, over: Partial<ProductInput> = {}) =>
     stock: 5,
     categoryId,
     images: [],
-    color: null,
+    variants: [],
     isActive: true,
     ...over,
   });
@@ -100,6 +100,129 @@ describe("products", () => {
   it("rejects an old price that is not above the price", () => {
     const c = cat("جرابات");
     expect(() => product(c, { comparePrice: 150 })).toThrow(UserError);
+  });
+});
+
+const color = (name: string, over: Partial<VariantInput> = {}): VariantInput => ({
+  id: null,
+  name,
+  hex: "#111111",
+  price: 200,
+  comparePrice: null,
+  stock: 5,
+  images: [],
+  ...over,
+});
+
+describe("product colors", () => {
+  it("takes the lowest price, the total stock and the first color's photos", () => {
+    const c = cat("جرابات");
+    const p = product(c, {
+      price: 999,
+      stock: 99,
+      images: ["/media/ignored.jpg"],
+      variants: [
+        color("أسود", { price: 250, comparePrice: 300, stock: 2, images: ["/media/black.jpg"] }),
+        color("كحلي", { price: 180, comparePrice: 220, stock: 3, images: ["/media/navy.jpg"] }),
+      ],
+    });
+    const got = getProduct(p)!;
+    expect(got).toMatchObject({ price: 180, compare_price: 220, stock: 5, images: ["/media/black.jpg"] });
+    expect(got.variants.map((v) => [v.name, v.hex, v.price, v.stock])).toEqual([
+      ["أسود", "#111111", 250, 2],
+      ["كحلي", "#111111", 180, 3],
+    ]);
+    expect(listProducts()[0].variants).toHaveLength(2);
+  });
+
+  it("keeps a plain product without colors as it was", () => {
+    const c = cat("جرابات");
+    const p = product(c, { price: 200, stock: 4, images: ["/media/a.jpg"] });
+    expect(getProduct(p)).toMatchObject({ price: 200, stock: 4, images: ["/media/a.jpg"], variants: [] });
+  });
+
+  it("updates kept colors in place, adds new ones and drops removed ones", () => {
+    const c = cat("جرابات");
+    const p = product(c, { variants: [color("أسود"), color("أحمر")] });
+    const [black] = getProduct(p)!.variants;
+    updateProduct(p, {
+      name: "جراب",
+      description: "",
+      price: 0,
+      comparePrice: null,
+      stock: 0,
+      categoryId: c,
+      images: [],
+      isActive: true,
+      variants: [color("أسود مطفي", { id: black.id, stock: 9 }), color("أبيض", { stock: 1 })],
+    });
+    const after = getProduct(p)!.variants;
+    expect(after.map((v) => v.name)).toEqual(["أسود مطفي", "أبيض"]);
+    expect(after[0].id).toBe(black.id);
+    expect(getProduct(p)!.stock).toBe(10);
+  });
+
+  it("rejects a color without a name, a bad shade, a repeated name or a wrong old price", () => {
+    const c = cat("جرابات");
+    expect(() => product(c, { variants: [color(" ")] })).toThrow(/اسم اللون/);
+    expect(() => product(c, { variants: [color("أسود", { hex: "black" })] })).toThrow(UserError);
+    expect(() => product(c, { variants: [color("أسود"), color("أسود")] })).toThrow(/مكرر/);
+    expect(() => product(c, { variants: [color("أسود", { price: 200, comparePrice: 150 })] })).toThrow(UserError);
+    expect(listProducts()).toHaveLength(0);
+  });
+
+  it("sells a color at its own price and takes that color's stock", () => {
+    const c = cat("جرابات");
+    const p = product(c, { name: "جراب روبي", variants: [color("أسود", { price: 250, stock: 3 }), color("كحلي")] });
+    const [black, navy] = getProduct(p)!.variants;
+    const id = placeOrder({
+      ...customer,
+      items: [
+        { productId: p, variantId: black.id, quantity: 2 },
+        { productId: p, variantId: navy.id, quantity: 1 },
+      ],
+    });
+    const order = getOrder(id)!;
+    expect(order.subtotal).toBe(700);
+    expect(order.items.map((i) => [i.name, i.variant_id, i.price])).toEqual([
+      ["جراب روبي - أسود", black.id, 250],
+      ["جراب روبي - كحلي", navy.id, 200],
+    ]);
+    expect(getProduct(p)!.variants.map((v) => v.stock)).toEqual([1, 4]);
+    expect(getProduct(p)!.stock).toBe(5);
+  });
+
+  it("needs a color of that product when the product has colors", () => {
+    const c = cat("جرابات");
+    const p = product(c, { variants: [color("أسود")] });
+    const other = product(c, { variants: [color("أحمر")] });
+    const foreign = getProduct(other)!.variants[0].id;
+    expect(() => placeOrder({ ...customer, items: [{ productId: p, quantity: 1 }] })).toThrow(/اختار اللون/);
+    expect(() => placeOrder({ ...customer, items: [{ productId: p, variantId: foreign, quantity: 1 }] })).toThrow(
+      UserError,
+    );
+  });
+
+  it("refuses more than the color has, even when other colors have stock", () => {
+    const c = cat("جرابات");
+    const p = product(c, { variants: [color("أسود", { stock: 1 }), color("كحلي", { stock: 9 })] });
+    const [black] = getProduct(p)!.variants;
+    expect(() => placeOrder({ ...customer, items: [{ productId: p, variantId: black.id, quantity: 2 }] })).toThrow(
+      /المتاح/,
+    );
+  });
+
+  it("returns a cancelled color to its own stock and takes it again when reopened", () => {
+    const c = cat("جرابات");
+    const p = product(c, { variants: [color("أسود", { stock: 3 }), color("كحلي", { stock: 3 })] });
+    const [black] = getProduct(p)!.variants;
+    const id = placeOrder({ ...customer, items: [{ productId: p, variantId: black.id, quantity: 2 }] });
+    setOrderStatus(id, "cancelled");
+    expect(getProduct(p)!.variants.map((v) => v.stock)).toEqual([3, 3]);
+    expect(getProduct(p)!.stock).toBe(6);
+    setOrderStatus(id, "new");
+    expect(getProduct(p)!.variants.map((v) => v.stock)).toEqual([1, 3]);
+    expect(getProduct(p)!.stock).toBe(4);
   });
 });
 

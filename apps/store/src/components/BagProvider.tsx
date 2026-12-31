@@ -4,14 +4,20 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 
 /** One line in the bag, with what was shown when it was added; prices are re-read before checkout. */
 export interface BagLine {
+  /** The product id. */
   id: number;
+  /** The chosen color, or null for a product without colors. */
+  variantId: number | null;
+  colorName: string | null;
   qty: number;
   name: string;
   price: number;
   image: string | null;
-  color: string | null;
   stock: number;
 }
+
+/** One product in one color is one line. */
+export const lineKey = (l: { id: number; variantId: number | null }) => `${l.id}:${l.variantId ?? ""}`;
 
 interface Bag {
   lines: BagLine[];
@@ -21,8 +27,9 @@ interface Bag {
   /** Changes every time something is added, so the bag button can bounce. */
   addedAt: number;
   add: (line: Omit<BagLine, "qty">, qty?: number) => void;
-  setQty: (id: number, qty: number) => void;
-  remove: (id: number) => void;
+  /** Lines are found by lineKey. */
+  setQty: (key: string, qty: number) => void;
+  remove: (key: string) => void;
   replace: (lines: BagLine[]) => void;
   clear: () => void;
   open: () => void;
@@ -42,7 +49,13 @@ export function BagProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(KEY) ?? "[]");
-      if (Array.isArray(saved)) setLines(saved.filter((l) => l && typeof l.id === "number" && l.qty > 0));
+      if (Array.isArray(saved))
+        setLines(
+          saved
+            .filter((l) => l && typeof l.id === "number" && l.qty > 0)
+            // Bags saved before colors existed have no variantId or colorName.
+            .map((l) => ({ ...l, variantId: l.variantId ?? null, colorName: l.colorName ?? null })),
+        );
     } catch {
       /* private mode or bad data: start empty */
     }
@@ -60,20 +73,24 @@ export function BagProvider({ children }: { children: ReactNode }) {
 
   const add = useCallback((line: Omit<BagLine, "qty">, qty = 1) => {
     setLines((current) => {
-      const found = current.find((l) => l.id === line.id);
+      const key = lineKey(line);
+      const found = current.find((l) => lineKey(l) === key);
       const limit = Math.min(MAX, line.stock);
-      if (found) return current.map((l) => (l.id === line.id ? { ...l, ...line, qty: Math.min(limit, l.qty + qty) } : l));
+      if (found)
+        return current.map((l) => (lineKey(l) === key ? { ...l, ...line, qty: Math.min(limit, l.qty + qty) } : l));
       return [...current, { ...line, qty: Math.min(limit, qty) }];
     });
     setAddedAt(Date.now());
     setOpen(true);
   }, []);
 
-  const setQty = useCallback((id: number, qty: number) => {
-    setLines((current) => current.map((l) => (l.id === id ? { ...l, qty: Math.max(1, Math.min(MAX, qty)) } : l)));
+  const setQty = useCallback((key: string, qty: number) => {
+    setLines((current) =>
+      current.map((l) => (lineKey(l) === key ? { ...l, qty: Math.max(1, Math.min(MAX, qty)) } : l)),
+    );
   }, []);
 
-  const remove = useCallback((id: number) => setLines((c) => c.filter((l) => l.id !== id)), []);
+  const remove = useCallback((key: string) => setLines((c) => c.filter((l) => lineKey(l) !== key)), []);
   const clear = useCallback(() => setLines([]), []);
   const replace = useCallback((next: BagLine[]) => setLines(next), []);
   const open = useCallback(() => setOpen(true), []);

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useTransition, type FormEvent } from "reac
 import Link from "next/link";
 import { GOVERNORATES, money, SHIPPING_FEE as SHIPPING } from "@ruby/db/format";
 import { checkout, refreshBag } from "@/app/actions";
-import { useBag, type BagLine } from "./BagProvider";
+import { lineKey, useBag, type BagLine } from "./BagProvider";
 import { BagIcon, CheckIcon, CloseIcon } from "./icons";
 
 type Step = "bag" | "details" | "done";
@@ -22,12 +22,12 @@ export function BagDrawer() {
   useEffect(() => {
     if (!isOpen || lines.length === 0) return;
     let live = true;
-    refreshBag(lines.map((l) => l.id)).then((fresh) => {
+    refreshBag(lines.map((l) => ({ id: l.id, variantId: l.variantId }))).then((fresh) => {
       if (!live) return;
       const next: BagLine[] = lines.map((l) => {
-        const f = fresh.find((x) => x.id === l.id);
+        const f = fresh.find((x) => lineKey(x) === lineKey(l));
         if (!f || !f.name) return { ...l, stock: 0 };
-        return { ...l, name: f.name, price: f.price, image: f.image, color: f.color, stock: f.stock };
+        return { ...l, name: f.name, colorName: f.colorName ?? l.colorName, price: f.price || l.price, image: f.image ?? l.image, stock: f.stock };
       });
       if (JSON.stringify(next) !== JSON.stringify(lines)) replace(next);
     });
@@ -69,7 +69,7 @@ export function BagDrawer() {
         governorate: String(form.get("governorate") ?? ""),
         address: String(form.get("address") ?? ""),
         notes: String(form.get("notes") ?? ""),
-        items: bag.lines.map((l) => ({ productId: l.id, quantity: l.qty })),
+        items: bag.lines.map((l) => ({ productId: l.id, variantId: l.variantId, quantity: l.qty })),
       });
       if (result.ok) {
         setPlaced({ orderId: result.orderId, phone: result.phone });
@@ -126,14 +126,13 @@ export function BagDrawer() {
           <>
             <div className="drawer-body">
               {bag.lines.map((l) => (
-                <div className="line" key={l.id}>
-                  <div className="line-tile" style={{ "--tile": l.color ?? undefined } as React.CSSProperties}>
-                    {l.image && <img src={l.image} alt="" />}
-                  </div>
+                <div className="line" key={lineKey(l)}>
+                  <div className="line-tile">{l.image && <img src={l.image} alt="" />}</div>
                   <div>
                     <Link href={`/products/${l.id}`} className="line-name" onClick={bag.close}>
                       {l.name}
                     </Link>
+                    {l.colorName && <p className="line-color">اللون: {l.colorName}</p>}
                     {l.stock === 0 ? (
                       <p className="line-warn">خلص من المخزون، احذفه عشان تكمّل</p>
                     ) : l.stock < l.qty ? (
@@ -142,9 +141,9 @@ export function BagDrawer() {
                     <div className="line-row">
                       <div className="stepper small">
                         <button
-                          onClick={() => bag.setQty(l.id, l.qty + 1)}
+                          onClick={() => bag.setQty(lineKey(l), l.qty + 1)}
                           disabled={l.qty >= Math.min(20, l.stock)}
-                          aria-label={`زوّد ${l.name}`}
+                          aria-label={`زوّد ${l.name} ${l.colorName ?? ""}`.trim()}
                         >
                           +
                         </button>
@@ -152,16 +151,16 @@ export function BagDrawer() {
                           {l.qty}
                         </output>
                         <button
-                          onClick={() => bag.setQty(l.id, l.qty - 1)}
+                          onClick={() => bag.setQty(lineKey(l), l.qty - 1)}
                           disabled={l.qty <= 1}
-                          aria-label={`قلّل ${l.name}`}
+                          aria-label={`قلّل ${l.name} ${l.colorName ?? ""}`.trim()}
                         >
                           −
                         </button>
                       </div>
                       <b>{money(l.price * l.qty)}</b>
                     </div>
-                    <button className="line-remove" onClick={() => bag.remove(l.id)}>
+                    <button className="line-remove" onClick={() => bag.remove(lineKey(l))}>
                       احذف
                     </button>
                   </div>

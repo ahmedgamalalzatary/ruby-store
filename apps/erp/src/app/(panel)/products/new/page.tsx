@@ -36,7 +36,7 @@ export default async function NewProductPage() {
             stock: "0",
             category_id: null,
             images: [],
-            color: "",
+            colors: [],
             is_active: true,
           }}
         />

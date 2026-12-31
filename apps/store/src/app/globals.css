@@ -780,16 +780,16 @@ p {
 .card-tile {
   position: relative;
   aspect-ratio: 4 / 3;
-  background: var(--tile, var(--paper-2));
+  background: var(--paper-2);
   overflow: hidden;
 }
 
 .card-tile img {
   position: absolute;
-  inset: 8%;
-  width: 84%;
-  height: 84%;
-  object-fit: contain;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
   transition: transform 0.5s var(--ease);
 }
 
@@ -870,6 +870,24 @@ p {
   color: var(--muted);
 }
 
+.card-dots {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.card-dots i {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  box-shadow:
+    inset 0 0 0 1px rgb(0 0 0 / 0.14),
+    0 0 0 1px var(--paper);
+}
+
 .card-foot {
   display: flex;
   align-items: center;
@@ -942,6 +960,12 @@ p {
 
 .price > * {
   white-space: nowrap;
+}
+
+.price small {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--muted);
 }
 
 /* The catalogue's grid sits beside the filters, so it gets one column less. */
@@ -1021,6 +1045,12 @@ p {
   line-height: 1.3;
 }
 
+.offer-color {
+  font-size: 0.6em;
+  font-weight: 700;
+  color: #a1a1aa;
+}
+
 .offer-copy > p {
   max-width: 48ch;
   color: #a1a1aa;
@@ -1053,16 +1083,16 @@ p {
   position: relative;
   aspect-ratio: 4 / 3;
   border-radius: var(--r-lg);
-  background: var(--tile, #27272a);
+  background: #27272a;
   overflow: hidden;
 }
 
 .offer-media img {
   position: absolute;
-  inset: 10%;
-  width: 80%;
-  height: 80%;
-  object-fit: contain;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .offer-chip {
@@ -1364,30 +1394,32 @@ p {
   position: relative;
   aspect-ratio: 1;
   border-radius: var(--r-xl);
-  background: var(--tile, var(--tile-steel));
+  background: var(--paper-2);
   overflow: hidden;
 }
 
 .gallery-main img {
   position: absolute;
-  inset: 5%;
-  width: 90%;
-  height: 90%;
-  object-fit: contain;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .thumbs {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
 }
 
 .thumb {
   width: 84px;
   aspect-ratio: 1;
-  padding: 6px;
+  padding: 0;
   border: 2px solid transparent;
   border-radius: var(--r-md);
-  background: var(--tile, var(--tile-steel));
+  background: var(--paper-2);
+  overflow: hidden;
 }
 
 .thumb[aria-pressed="true"] {
@@ -1397,7 +1429,65 @@ p {
 .thumb img {
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  object-fit: cover;
+}
+
+.colors {
+  display: grid;
+  gap: 10px;
+}
+
+.colors-label {
+  font-size: var(--step--1);
+  color: var(--muted);
+}
+
+.colors-label b {
+  color: var(--ink);
+}
+
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.swatch {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  box-shadow:
+    inset 0 0 0 1px rgb(0 0 0 / 0.14),
+    0 0 0 3px var(--paper),
+    0 0 0 4px var(--line);
+  cursor: pointer;
+  transition: box-shadow 0.2s var(--ease);
+}
+
+.swatch:hover {
+  box-shadow:
+    inset 0 0 0 1px rgb(0 0 0 / 0.14),
+    0 0 0 3px var(--paper),
+    0 0 0 4px var(--muted);
+}
+
+.swatch[aria-checked="true"] {
+  box-shadow:
+    inset 0 0 0 1px rgb(0 0 0 / 0.14),
+    0 0 0 3px var(--paper),
+    0 0 0 5px var(--ruby);
+}
+
+/* A sold-out color stays choosable (to see it) but is struck through. */
+.swatch.is-out::after {
+  content: "";
+  position: absolute;
+  inset: 50% -2px auto;
+  height: 2px;
+  background: var(--ruby);
+  transform: rotate(-45deg);
 }
 
 .info {
@@ -1625,19 +1715,24 @@ p {
 .line-tile {
   aspect-ratio: 1;
   border-radius: var(--r-sm);
-  background: var(--tile, var(--tile-steel));
-  padding: 6px;
+  background: var(--paper-2);
+  overflow: hidden;
 }
 
 .line-tile img {
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  object-fit: cover;
 }
 
 .line-name {
   font-weight: 600;
   line-height: 1.5;
+}
+
+.line-color {
+  font-size: var(--step--1);
+  color: var(--muted);
 }
 
 .line-row {

@@ -2,6 +2,7 @@
 // and comes back if the order is cancelled.
 import type { DatabaseSync } from "node:sqlite";
 import { getDb, transaction, UserError } from "./db.ts";
+import { syncProductSummary } from "./products.ts";
 import { ORDER_STATUSES, SHIPPING_FEE, STATUS_LABELS, type OrderStatus } from "./format.ts";
 
 export { ORDER_STATUSES, SHIPPING_FEE, STATUS_LABELS, type OrderStatus };
@@ -9,6 +10,8 @@ export const MAX_QUANTITY = 20;
 
 export interface OrderItem {
   product_id: number | null;
+  /** The color bought, or null for a product without colors (or a color since deleted). */
+  variant_id: number | null;
   name: string;
   price: number;
   quantity: number;
@@ -39,7 +42,34 @@ export interface PlaceOrderInput {
   governorate: string;
   address: string;
   notes: string;
-  items: { productId: number; quantity: number }[];
+  /** variantId is the chosen color; required for a product with colors. */
+  items: { productId: number; variantId?: number | null; quantity: number }[];
+}
+
+/**
+ * Where an order line's stock lives: its color, or the product itself. Null when the line's color was deleted
+ * from a product that has colors, so there is nothing to give back or take.
+ */
+function stockOf(db: DatabaseSync, item: OrderItem): { stock: number } | null {
+  if (item.product_id === null) return null;
+  if (item.variant_id !== null) {
+    const v = db.prepare("SELECT stock FROM product_variants WHERE id = ?").get(item.variant_id);
+    return v ? { stock: Number(v.stock) } : null;
+  }
+  if (db.prepare("SELECT 1 FROM product_variants WHERE product_id = ? LIMIT 1").get(item.product_id)) return null;
+  const p = db.prepare("SELECT stock FROM products WHERE id = ?").get(item.product_id);
+  return p ? { stock: Number(p.stock) } : null;
+}
+
+/** Adds (or with a negative change, takes) stock for an order line, on its color when it has one. */
+function moveStock(db: DatabaseSync, item: OrderItem, change: number) {
+  if (!stockOf(db, item)) return;
+  if (item.variant_id !== null) {
+    db.prepare("UPDATE product_variants SET stock = stock + ? WHERE id = ?").run(change, item.variant_id);
+    syncProductSummary(db, item.product_id!);
+  } else {
+    db.prepare("UPDATE products SET stock = stock + ? WHERE id = ?").run(change, item.product_id);
+  }
 }
 
 type Row = Record<string, unknown>;
@@ -75,25 +105,46 @@ export function placeOrder(input: PlaceOrderInput): number {
   if (!input.governorate.trim()) throw new UserError("اختر المحافظة");
   if (input.address.trim().length < 5) throw new UserError("اكتب العنوان بالتفصيل");
 
-  // Merge repeated lines of the same product.
-  const wanted = new Map<number, number>();
+  // Merge repeated lines of the same product and color.
+  const wanted = new Map<string, { productId: number; variantId: number | null; quantity: number }>();
   for (const item of input.items) {
     if (!Number.isInteger(item.quantity) || item.quantity < 1) throw new UserError("كمية غير صحيحة");
-    wanted.set(item.productId, (wanted.get(item.productId) ?? 0) + item.quantity);
+    const variantId = item.variantId ?? null;
+    const key = `${item.productId}:${variantId ?? ""}`;
+    const found = wanted.get(key);
+    if (found) found.quantity += item.quantity;
+    else wanted.set(key, { productId: item.productId, variantId, quantity: item.quantity });
   }
-  if (wanted.size === 0) throw new UserError("الشنطة فاضية");
+  if (wanted.size === 0) throw new UserError("السلة فاضية");
 
   return transaction((db) => {
     const lines: OrderItem[] = [];
-    for (const [productId, quantity] of wanted) {
+    for (const { productId, variantId, quantity } of wanted.values()) {
       const p = db.prepare("SELECT id, name, price, stock, is_active FROM products WHERE id = ?").get(productId);
-      if (!p || Number(p.is_active) !== 1) throw new UserError("منتج في الشنطة لم يعد متاحًا، احذفه وكمّل");
-      if (quantity > MAX_QUANTITY) throw new UserError(`أقصى كمية ${MAX_QUANTITY} قطعة من «${p.name}»`);
-      if (Number(p.stock) < quantity)
-        throw new UserError(
-          Number(p.stock) === 0 ? `«${p.name}» خلص من المخزون` : `المتاح من «${p.name}» ${p.stock} قطعة بس`,
-        );
-      lines.push({ product_id: productId, name: String(p.name), price: Number(p.price), quantity });
+      if (!p || Number(p.is_active) !== 1) throw new UserError("منتج في السلة لم يعد متاحًا، احذفه وكمّل");
+      const hasColors = db.prepare("SELECT 1 FROM product_variants WHERE product_id = ? LIMIT 1").get(productId);
+      let name = String(p.name);
+      let price = Number(p.price);
+      let stock = Number(p.stock);
+      if (hasColors) {
+        const v =
+          variantId === null
+            ? undefined
+            : db.prepare("SELECT name, price, stock FROM product_variants WHERE id = ? AND product_id = ?").get(
+                variantId,
+                productId,
+              );
+        if (!v) throw new UserError(`اختار اللون من «${p.name}» تاني، اللون اللي في السلة لم يعد متاحًا`);
+        name = `${p.name} - ${v.name}`;
+        price = Number(v.price);
+        stock = Number(v.stock);
+      } else if (variantId !== null) {
+        throw new UserError(`«${p.name}» اتغيّر، احذفه من السلة وضيفه تاني`);
+      }
+      if (quantity > MAX_QUANTITY) throw new UserError(`أقصى كمية ${MAX_QUANTITY} قطعة من «${name}»`);
+      if (stock < quantity)
+        throw new UserError(stock === 0 ? `«${name}» خلص من المخزون` : `المتاح من «${name}» ${stock} قطعة بس`);
+      lines.push({ product_id: productId, variant_id: hasColors ? variantId : null, name, price, quantity });
     }
     const subtotal = lines.reduce((sum, l) => sum + l.price * l.quantity, 0);
     const order = db
@@ -113,12 +164,11 @@ export function placeOrder(input: PlaceOrderInput): number {
       );
     const orderId = Number(order.lastInsertRowid);
     const insertItem = db.prepare(
-      "INSERT INTO order_items (order_id, product_id, name, price, quantity) VALUES (?, ?, ?, ?, ?)",
+      "INSERT INTO order_items (order_id, product_id, variant_id, name, price, quantity) VALUES (?, ?, ?, ?, ?, ?)",
     );
-    const takeStock = db.prepare("UPDATE products SET stock = stock - ? WHERE id = ?");
     for (const l of lines) {
-      insertItem.run(orderId, l.product_id, l.name, l.price, l.quantity);
-      takeStock.run(l.quantity, l.product_id);
+      insertItem.run(orderId, l.product_id, l.variant_id, l.name, l.price, l.quantity);
+      moveStock(db, l, -l.quantity);
     }
     return orderId;
   });
@@ -140,10 +190,11 @@ export function orderCounts(): Record<OrderStatus, number> {
 
 function itemsOf(db: DatabaseSync, orderId: number): OrderItem[] {
   return db
-    .prepare("SELECT product_id, name, price, quantity FROM order_items WHERE order_id = ? ORDER BY id")
+    .prepare("SELECT product_id, variant_id, name, price, quantity FROM order_items WHERE order_id = ? ORDER BY id")
     .all(orderId)
     .map((r) => ({
       product_id: r.product_id === null ? null : Number(r.product_id),
+      variant_id: r.variant_id === null ? null : Number(r.variant_id),
       name: String(r.name),
       price: Number(r.price),
       quantity: Number(r.quantity),
@@ -166,18 +217,16 @@ export function setOrderStatus(id: number, status: OrderStatus) {
     if (!row) throw new UserError("الطلب غير موجود");
     const from = String(row.status) as OrderStatus;
     if (from === status) return;
-    const items = itemsOf(db, id).filter((i) => i.product_id !== null);
+    const items = itemsOf(db, id);
     if (status === "cancelled") {
-      const give = db.prepare("UPDATE products SET stock = stock + ? WHERE id = ?");
-      for (const i of items) give.run(i.quantity, i.product_id);
+      for (const i of items) moveStock(db, i, i.quantity);
     } else if (from === "cancelled") {
       for (const i of items) {
-        const p = db.prepare("SELECT stock FROM products WHERE id = ?").get(i.product_id);
-        if (p && Number(p.stock) < i.quantity)
-          throw new UserError(`لا يمكن إرجاع الطلب: المتاح من «${i.name}» ${p.stock} قطعة فقط`);
+        const have = stockOf(db, i);
+        if (have && have.stock < i.quantity)
+          throw new UserError(`لا يمكن إرجاع الطلب: المتاح من «${i.name}» ${have.stock} قطعة فقط`);
       }
-      const take = db.prepare("UPDATE products SET stock = stock - ? WHERE id = ?");
-      for (const i of items) take.run(i.quantity, i.product_id);
+      for (const i of items) moveStock(db, i, -i.quantity);
     }
     db.prepare("UPDATE orders SET status = ?, updated_at = datetime('now') WHERE id = ?").run(status, id);
   });

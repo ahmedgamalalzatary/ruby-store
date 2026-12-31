@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import type { CSSProperties } from "react";
 import { listProducts } from "@ruby/db";
 import { money } from "@ruby/db/format";
 import { requireAdmin } from "@/lib/session";
@@ -86,12 +85,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Sea
                   <tr key={p.id} className="row-link">
                     <td style={{ width: 72 }}>
                       {p.images[0] ? (
-                        <img
-                          className="thumb"
-                          src={p.images[0]}
-                          alt=""
-                          style={{ "--tile": p.color ?? undefined } as CSSProperties}
-                        />
+                        <img className="thumb" src={p.images[0]} alt="" />
                       ) : (
                         <div className="thumb" />
                       )}
@@ -101,8 +95,17 @@ export default async function ProductsPage({ searchParams }: { searchParams: Sea
                         {p.name}
                       </Link>
                       <span className="sub">{p.category_name}</span>
+                      {p.variants.length > 0 && (
+                        <span className="dots" title={p.variants.map((v) => v.name).join("، ")}>
+                          {p.variants.map((v) => (
+                            <i key={v.id} style={{ background: v.hex }} />
+                          ))}
+                          <span className="sr-only">{p.variants.length} ألوان</span>
+                        </span>
+                      )}
                     </td>
                     <td>
+                      {p.variants.some((v) => v.price !== p.price) && "من "}
                       {money(p.price)}
                       {p.compare_price && (
                         <span className="sub">

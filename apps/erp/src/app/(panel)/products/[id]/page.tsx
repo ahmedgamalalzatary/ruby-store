@@ -45,7 +45,15 @@ export default async function EditProductPage({ params }: { params: Params }) {
           stock: String(p.stock),
           category_id: p.category_id,
           images: p.images,
-          color: p.color ?? "",
+          colors: p.variants.map((v) => ({
+            id: v.id,
+            name: v.name,
+            hex: v.hex,
+            price: String(v.price),
+            compare_price: v.compare_price === null ? "" : String(v.compare_price),
+            stock: String(v.stock),
+            images: v.images,
+          })),
           is_active: p.is_active,
         }}
       />
