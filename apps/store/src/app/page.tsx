@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { descendantIds, listCategories, listProducts } from "@ruby/db";
+import { listCategories, listProducts } from "@ruby/db";
 import { discountPercent, money, SHIPPING_FEE } from "@ruby/db/format";
 import { QuickAdd } from "@/components/AddToBag";
 import { Hero } from "@/components/Hero";
@@ -12,9 +12,14 @@ export default function Home() {
   const products = listProducts({ activeOnly: true });
 
   // Every main category gets a chip, even before it has products (it then says "coming soon").
+  // Each chip lists its products in that category page's own order, set in the ERP.
   const mains = categories
     .filter((c) => c.parent_id === null)
-    .map((c) => ({ id: c.id, name: c.name, ids: descendantIds(categories, c.id) }));
+    .map((c) => ({
+      id: c.id,
+      name: c.name,
+      productIds: listProducts({ activeOnly: true, categoryId: c.id }).map((p) => p.id),
+    }));
 
   // The offer: the in-stock product (or color of a product) with the biggest real discount.
   const deal = products
@@ -75,7 +80,7 @@ export default function Home() {
       <section className="section" aria-labelledby="latest">
         <div className="wrap">
           <HomeProducts
-            products={products.map((p) => ({ id: p.id, category_id: p.category_id }))}
+            productIds={products.map((p) => p.id)}
             categories={mains}
             cards={cards}
           />

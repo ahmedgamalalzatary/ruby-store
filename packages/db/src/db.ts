@@ -113,6 +113,42 @@ function migrate(db: DatabaseSync) {
       if (!String(err).includes("duplicate column")) throw err;
     }
   }
+
+  // Where each product sits on each store page. scope 0 is «كل المنتجات», any other scope is a category id
+  // (that category's page, sub categories included). A product with no row there comes last.
+  const hasTable = (name: string) =>
+    db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name) !== undefined;
+  if (!hasTable("product_positions")) {
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      if (!hasTable("product_positions")) {
+        db.exec(`
+          CREATE TABLE product_positions (
+            scope       INTEGER NOT NULL,
+            product_id  INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+            position    INTEGER NOT NULL,
+            PRIMARY KEY (scope, product_id)
+          );
+          CREATE INDEX product_positions_product ON product_positions(product_id);
+          -- Products from before ordering keep the order they had: newest first.
+          WITH RECURSIVE up(category_id, scope) AS (
+            SELECT id, id FROM categories
+            UNION ALL
+            SELECT up.category_id, c.parent_id FROM up JOIN categories c ON c.id = up.scope WHERE c.parent_id IS NOT NULL
+          )
+          INSERT INTO product_positions (scope, product_id, position)
+            SELECT 0, id, ROW_NUMBER() OVER (ORDER BY id DESC) FROM products
+            UNION ALL
+            SELECT up.scope, p.id, ROW_NUMBER() OVER (PARTITION BY up.scope ORDER BY p.id DESC)
+            FROM products p JOIN up ON up.category_id = p.category_id;
+        `);
+      }
+      db.exec("COMMIT");
+    } catch (err) {
+      db.exec("ROLLBACK");
+      throw err;
+    }
+  }
 }
 
 export function getDb(): DatabaseSync {

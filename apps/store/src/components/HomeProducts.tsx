@@ -2,32 +2,32 @@
 
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import type { Product } from "@ruby/db";
 import { ArrowIcon, PhoneIcon } from "./icons";
 
 export interface HomeCategory {
   id: number;
   name: string;
-  /** The category and all its sub categories. */
-  ids: number[];
+  /** Its products (sub categories included), in the order set for its page in the ERP. */
+  productIds: number[];
 }
 
 const SHOWN = 8;
 
-/** The newest products, filtered by main category. Cards come from the server. */
+/** The products in their set order, filtered by main category. Cards come from the server. */
 export function HomeProducts({
-  products,
+  productIds,
   categories,
   cards,
 }: {
-  products: Pick<Product, "id" | "category_id">[];
+  /** Every shown product, in the «كل المنتجات» order. */
+  productIds: number[];
   categories: HomeCategory[];
   cards: Record<number, ReactNode>;
 }) {
   const [cat, setCat] = useState<number | null>(null);
 
   const chosen = categories.find((c) => c.id === cat);
-  const list = products.filter((p) => !chosen || chosen.ids.includes(p.category_id));
+  const list = chosen ? chosen.productIds : productIds;
   const shown = list.slice(0, SHOWN);
   const moreHref = chosen ? `/products?category=${chosen.id}` : "/products";
 
@@ -56,7 +56,7 @@ export function HomeProducts({
       )}
 
       {shown.length > 0 ? (
-        <div className="grid">{shown.map((p) => cards[p.id])}</div>
+        <div className="grid">{shown.map((id) => cards[id])}</div>
       ) : (
         <div className="soon">
           <span className="feature-icon">

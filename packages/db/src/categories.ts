@@ -135,6 +135,8 @@ export function deleteCategory(id: number) {
   const products = Number(db.prepare("SELECT COUNT(*) n FROM products WHERE category_id = ?").get(id)!.n);
   if (products > 0) throw new UserError(`في هذا القسم ${products} منتج، انقلها لقسم آخر أولاً`);
   db.prepare("DELETE FROM categories WHERE id = ?").run(id);
+  // Its page's product order goes with it, so a new category that gets the same id starts fresh.
+  db.prepare("DELETE FROM product_positions WHERE scope = ?").run(id);
 }
 
 /** Products directly in each category (not counting sub categories). */

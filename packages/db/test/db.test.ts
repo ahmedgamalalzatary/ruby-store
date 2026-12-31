@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb, UserError } from "../src/db.ts";
 import {
@@ -9,7 +12,15 @@ import {
   listCategories,
   updateCategory,
 } from "../src/categories.ts";
-import { createProduct, getProduct, listProducts, updateProduct, type ProductInput, type VariantInput } from "../src/products.ts";
+import {
+  createProduct,
+  getProduct,
+  listProducts,
+  moveProduct,
+  updateProduct,
+  type ProductInput,
+  type VariantInput,
+} from "../src/products.ts";
 import { getOrder, normalizePhone, placeOrder, setOrderStatus } from "../src/orders.ts";
 import { adminForSession, signIn, signOut } from "../src/auth.ts";
 
@@ -100,6 +111,95 @@ describe("products", () => {
   it("rejects an old price that is not above the price", () => {
     const c = cat("جرابات");
     expect(() => product(c, { comparePrice: 150 })).toThrow(UserError);
+  });
+});
+
+describe("product order", () => {
+  const ids = (categoryId?: number) => listProducts({ categoryId }).map((p) => p.id);
+
+  it("puts a new product last", () => {
+    const c = cat("جرابات");
+    const a = product(c);
+    const b = product(c);
+    const d = product(c);
+    expect(ids(c)).toEqual([a, b, d]);
+    expect(ids()).toEqual([a, b, d]);
+  });
+
+  it("moves a product on one page without changing the other pages", () => {
+    const cases = cat("جرابات");
+    const iphone = cat("جرابات آيفون", cases);
+    const a = product(iphone);
+    const b = product(iphone);
+    const c = product(cases);
+
+    moveProduct(c, cases, "up");
+    expect(ids(cases)).toEqual([a, c, b]);
+    expect(ids()).toEqual([a, b, c]);
+    expect(ids(iphone)).toEqual([a, b]);
+
+    moveProduct(a, iphone, "down");
+    expect(ids(iphone)).toEqual([b, a]);
+    expect(ids(cases)).toEqual([a, c, b]);
+
+    moveProduct(c, null, "up");
+    expect(ids()).toEqual([a, c, b]);
+  });
+
+  it("leaves the first product first and the last one last", () => {
+    const c = cat("جرابات");
+    const a = product(c);
+    const b = product(c);
+    moveProduct(a, c, "up");
+    moveProduct(b, c, "down");
+    expect(ids(c)).toEqual([a, b]);
+  });
+
+  it("counts hidden products, so the store keeps the order set in the ERP", () => {
+    const c = cat("جرابات");
+    const a = product(c);
+    const hidden = product(c, { isActive: false });
+    const b = product(c);
+    moveProduct(b, c, "up");
+    moveProduct(b, c, "up");
+    expect(listProducts({ categoryId: c, activeOnly: true }).map((p) => p.id)).toEqual([b, a]);
+    expect(ids(c)).toEqual([b, a, hidden]);
+  });
+
+  it("puts a product moved to another category last there, and last again if it comes back", () => {
+    const x = cat("جرابات");
+    const y = cat("شواحن");
+    const a = product(x);
+    const b = product(x);
+    const c = product(y);
+    moveProduct(b, x, "up");
+    expect(ids(x)).toEqual([b, a]);
+
+    const input = { ...getProduct(b)!, comparePrice: null, categoryId: y, variants: [], isActive: true };
+    updateProduct(b, input);
+    expect(ids(y)).toEqual([c, b]);
+    updateProduct(b, { ...input, categoryId: x });
+    expect(ids(x)).toEqual([a, b]);
+  });
+
+  it("gives a database from before ordering its old newest-first order", () => {
+    const file = path.join(mkdtempSync(path.join(tmpdir(), "ruby-")), "old.db");
+    process.env.DATABASE_PATH = file;
+    closeDb();
+    try {
+      const c = cat("جرابات");
+      const a = product(c);
+      const b = product(c);
+      getDb().exec("DROP TABLE product_positions");
+      closeDb();
+      expect(ids(c)).toEqual([b, a]);
+      expect(ids()).toEqual([b, a]);
+      const d = product(c);
+      expect(ids(c)).toEqual([b, a, d]);
+    } finally {
+      closeDb();
+      rmSync(path.dirname(file), { recursive: true, force: true });
+    }
   });
 });
 

@@ -410,6 +410,54 @@ tbody tr.row-link .row-main::after {
   font-variant-numeric: tabular-nums;
 }
 
+/* Position number and up/down arrows; they sit above the row's stretched link. */
+.order-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.order-cell .tnum {
+  min-width: 1.5em;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.order-tools {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.order-btn {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 26px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.order-btn:hover:not(:disabled) {
+  border-color: var(--ink-2);
+  background: #eef0f1;
+}
+
+.order-btn:focus-visible {
+  outline: 2px solid var(--ruby);
+  outline-offset: 1px;
+}
+
+.order-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
 tbody tr.row-link:hover td {
   background: #f6f7f8;
 }

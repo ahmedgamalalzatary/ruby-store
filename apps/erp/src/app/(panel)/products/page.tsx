@@ -4,6 +4,7 @@ import { listProducts } from "@ruby/db";
 import { money } from "@ruby/db/format";
 import { requireAdmin } from "@/lib/session";
 import { categoryOptions } from "@/lib/categoryOptions";
+import { moveProductAction } from "./actions";
 
 export const metadata: Metadata = { title: "المنتجات" };
 
@@ -16,6 +17,9 @@ export default async function ProductsPage({ searchParams }: { searchParams: Sea
   const categoryId = categories.some((c) => c.id === Number(params.category)) ? Number(params.category) : undefined;
   const q = (params.q ?? "").trim();
   const products = listProducts({ categoryId, search: q });
+  const pageName = categories.find((c) => c.id === categoryId)?.name ?? "كل المنتجات";
+  // While searching only some products show, so moving one place would jump over hidden ones.
+  const canMove = !q;
 
   return (
     <>
@@ -60,6 +64,14 @@ export default async function ProductsPage({ searchParams }: { searchParams: Sea
         <button className="btn">اعرض</button>
       </form>
 
+      {products.length > 0 && (
+        <p className="hint" style={{ marginBottom: 12 }}>
+          {canMove
+            ? `ده ترتيب صفحة «${pageName}» في المتجر. حرّك أي منتج بالأسهم؛ عشان ترتّب قسم تاني اختاره من القائمة.`
+            : "امسح البحث عشان تقدر تغيّر الترتيب."}
+        </p>
+      )}
+
       <div className="panel">
         {products.length === 0 ? (
           <div className="empty">
@@ -71,6 +83,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Sea
             <table>
               <thead>
                 <tr>
+                  <th>الترتيب</th>
                   <th>
                     <span className="sr-only">الصورة</span>
                   </th>
@@ -81,8 +94,39 @@ export default async function ProductsPage({ searchParams }: { searchParams: Sea
                 </tr>
               </thead>
               <tbody>
-                {products.map((p) => (
+                {products.map((p, i) => (
                   <tr key={p.id} className="row-link">
+                    <td style={{ width: 1 }}>
+                      <div className="order-cell">
+                        <span className="tnum">{i + 1}</span>
+                        {canMove && (
+                          <form action={moveProductAction} className="order-tools">
+                            <input type="hidden" name="id" value={p.id} />
+                            <input type="hidden" name="category" value={categoryId ?? ""} />
+                            <button
+                              name="direction"
+                              value="up"
+                              className="order-btn"
+                              disabled={i === 0}
+                              aria-label={`طلّع «${p.name}» مكان لفوق`}
+                              title="لفوق"
+                            >
+                              <Chevron up />
+                            </button>
+                            <button
+                              name="direction"
+                              value="down"
+                              className="order-btn"
+                              disabled={i === products.length - 1}
+                              aria-label={`نزّل «${p.name}» مكان لتحت`}
+                              title="لتحت"
+                            >
+                              <Chevron />
+                            </button>
+                          </form>
+                        )}
+                      </div>
+                    </td>
                     <td style={{ width: 72 }}>
                       {p.images[0] ? (
                         <img className="thumb" src={p.images[0]} alt="" />
@@ -131,5 +175,13 @@ export default async function ProductsPage({ searchParams }: { searchParams: Sea
         )}
       </div>
     </>
+  );
+}
+
+function Chevron({ up = false }: { up?: boolean }) {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
+      <path d={up ? "M6 15l6-6 6 6" : "M6 9l6 6 6-6"} strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   );
 }

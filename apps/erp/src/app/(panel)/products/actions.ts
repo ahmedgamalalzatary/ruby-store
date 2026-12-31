@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import {
   createProduct,
   deleteProduct,
+  moveProduct,
   saveUpload,
   updateProduct,
   UserError,
@@ -109,4 +110,16 @@ export async function removeProduct(form: FormData) {
   deleteProduct(Number(form.get("id")));
   revalidatePath("/products");
   redirect("/products?deleted=1");
+}
+
+/** One place up or down on a store page: «كل المنتجات» (no category) or the chosen category's page. */
+export async function moveProductAction(form: FormData) {
+  await requireAdmin();
+  const category = Number(form.get("category"));
+  moveProduct(
+    Number(form.get("id")),
+    Number.isInteger(category) && category > 0 ? category : null,
+    form.get("direction") === "down" ? "down" : "up",
+  );
+  revalidatePath("/products");
 }

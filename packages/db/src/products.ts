@@ -1,6 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import { getDb, transaction, UserError } from "./db.ts";
-import { descendantIds, listCategories } from "./categories.ts";
+import { categoryPath, descendantIds, listCategories } from "./categories.ts";
 
 /** One color of a product, with its own price, stock and photos. */
 export interface Variant {
@@ -141,15 +141,40 @@ export function listProducts(q: ProductQuery = {}): Product[] {
     where.push("p.id <> ?");
     params.push(q.excludeId);
   }
+  // Each page keeps its own order (set in the ERP); products without a place there come last, oldest first.
+  const placed = "pp.position IS NULL, pp.position, p.id";
   const order =
-    q.sort === "price-asc" ? "p.price ASC, p.id DESC" : q.sort === "price-desc" ? "p.price DESC, p.id DESC" : "p.id DESC";
-  let sql = `${SELECT}${where.length ? ` WHERE ${where.join(" AND ")}` : ""} ORDER BY ${order}`;
+    q.sort === "price-asc" ? `p.price ASC, ${placed}` : q.sort === "price-desc" ? `p.price DESC, ${placed}` : placed;
+  let sql = `${SELECT} LEFT JOIN product_positions pp ON pp.product_id = p.id AND pp.scope = ?
+    ${where.length ? ` WHERE ${where.join(" AND ")}` : ""} ORDER BY ${order}`;
+  params.unshift(q.categoryId ?? ALL_PRODUCTS);
   if (q.limit) {
     sql += " LIMIT ?";
     params.push(q.limit);
   }
   const db = getDb();
   return withVariants(db, db.prepare(sql).all(...params));
+}
+
+/** The scope of the «كل المنتجات» page in product_positions; every other scope is a category id. */
+const ALL_PRODUCTS = 0;
+
+/**
+ * Moves a product one place up or down on one store page: «كل المنتجات» (categoryId null) or a category's
+ * page. Hidden products keep their place too, so showing one again puts it back where it was.
+ */
+export function moveProduct(productId: number, categoryId: number | null, direction: "up" | "down") {
+  const ids = listProducts({ categoryId: categoryId ?? undefined }).map((p) => p.id);
+  const from = ids.indexOf(productId);
+  const to = direction === "up" ? from - 1 : from + 1;
+  if (from === -1 || to < 0 || to >= ids.length) return;
+  [ids[from], ids[to]] = [ids[to], ids[from]];
+  const scope = categoryId ?? ALL_PRODUCTS;
+  transaction((db) => {
+    db.prepare("DELETE FROM product_positions WHERE scope = ?").run(scope);
+    const insert = db.prepare("INSERT INTO product_positions (scope, product_id, position) VALUES (?, ?, ?)");
+    ids.forEach((id, i) => insert.run(scope, id, i + 1));
+  });
 }
 
 export function getProduct(id: number): Product | null {
@@ -254,6 +279,17 @@ function writeProduct(db: DatabaseSync, id: number | null, name: string, input: 
        WHERE id = ?`,
     ).run(...values, id);
   }
+  // The pages it shows on: «كل المنتجات» and its category with every category above it. It forgets its place on
+  // pages it left (so it comes last if it returns) and goes last on pages it is new to.
+  const pages = [ALL_PRODUCTS, ...categoryPath(listCategories(), input.categoryId).map((c) => c.id)];
+  db.prepare(
+    `DELETE FROM product_positions WHERE product_id = ? AND scope NOT IN (${pages.map(() => "?").join(",")})`,
+  ).run(id, ...pages);
+  const last = db.prepare(
+    `INSERT OR IGNORE INTO product_positions (scope, product_id, position)
+     SELECT ?, ?, COALESCE(MAX(position), 0) + 1 FROM product_positions WHERE scope = ?`,
+  );
+  for (const scope of pages) last.run(scope, id, scope);
   saveVariants(db, id, input.variants);
   syncProductSummary(db, id);
   return id;
